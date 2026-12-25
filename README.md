@@ -2,6 +2,14 @@
 
 A backend project built with **Python, FastAPI, MySQL, and pytest** (with a small HTML/CSS/JS frontend) that matches people who want to trade items even when a direct 2-way swap isn't possible.
 
+## Screenshots
+
+### Directed Trade Graph & Matched Cycles
+![CycleSwap Dashboard](docs/screenshots/dashboard.png)
+
+### Swagger API Docs (JWT Protected Routes)
+![CycleSwap API Docs](docs/screenshots/api-docs.png)
+
 ## What Problem It Solves
 
 Suppose:
