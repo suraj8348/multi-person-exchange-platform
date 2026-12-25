@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CycleSwap - Multi-Person Exchange Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232563eb'/%3E%3Ctext x='50%25' y='55%25' font-family='Arial,sans-serif' font-size='18' font-weight='bold' fill='white' text-anchor='middle' dominant-baseline='middle'%3E%E2%87%84%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-left">
+      <span class="logo-box">CS</span>
+      <div>
+        <h1>CycleSwap</h1>
+        <p class="tagline">Item Exchange &amp; 3-Way Trade Matcher</p>
+      </div>
+    </div>
+    <nav class="nav-right">
+      <label class="cycle-filter" for="maxCycleSelect">
+        Max cycle:
+        <select id="maxCycleSelect">
+          <option value="2">2-way</option>
+          <option value="3" selected>3-way</option>
+          <option value="4">4-way</option>
+          <option value="5">5-way</option>
+        </select>
+      </label>
+      <a class="btn btn-outline" href="/docs" target="_blank" rel="noopener">API Docs</a>
+      <button class="btn btn-outline" id="btnRefresh" type="button">Refresh</button>
+      <button class="btn btn-outline-danger" id="btnResetDemo" type="button">Reset Demo</button>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="auth-bar" aria-label="Authentication bar">
+      <div class="auth-status">
+        <span class="auth-dot" id="authDot"></span>
+        <span id="authLabel">Not signed in</span>
+      </div>
+      <div class="auth-controls">
+        <form id="formQuickLogin" class="inline-login">
+          <input name="username" id="loginUsername" placeholder="username" value="alice" required />
+          <input name="password" id="loginPassword" type="password" placeholder="password" value="password123" required />
+          <button class="btn btn-primary btn-sm" type="submit">Log In</button>
+        </form>
+        <label class="cycle-filter" for="demoUserSelect">
+          Demo user:
+          <select id="demoUserSelect">
+            <option value="">Switch...</option>
+          </select>
+        </label>
+        <button class="btn btn-outline btn-sm hidden" id="btnLogout" type="button">Log Out</button>
+      </div>
+    </section>
+
+    <section class="summary-bar" aria-label="Exchange statistics">
+      <div class="summary-item"><span class="label">Available Items</span><strong id="statItems">0</strong></div>
+      <div class="summary-item"><span class="label">Open Offers</span><strong id="statOffers">0</strong></div>
+      <div class="summary-item"><span class="label">2-Way Swaps</span><strong id="stat2Way">0</strong></div>
+      <div class="summary-item"><span class="label">3-Way Cycles</span><strong id="stat3Way">0</strong></div>
+      <div class="summary-item"><span class="label">Pending</span><strong id="statPending">0</strong></div>
+      <div class="summary-item"><span class="label">Completed</span><strong id="statCompleted">0</strong></div>
+    </section>
+
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Trade Graph</h2>
+            <p class="muted">An arrow A &rarr; B means the owner of A wants item B. Click a cycle on the right to highlight it.</p>
+          </div>
+          <div class="legend">
+            <span><i class="swatch sw-item"></i>Item</span>
+            <span><i class="swatch sw-3way"></i>3-way</span>
+            <span><i class="swatch sw-2way"></i>2-way</span>
+          </div>
+        </div>
+        <div class="graph-box">
+          <svg id="graphSvg" viewBox="0 0 760 430" role="img" aria-label="Directed trade graph"></svg>
+          <div id="graphEmpty" class="empty hidden">No available items right now. Add items or click Reset Demo.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Matched Cycles</h2>
+            <p class="muted">Unique cycles found with DFS.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btnRaceTest" type="button" title="Sends 3 parallel requests for the same cycle">
+            Test Concurrent Requests
+          </button>
+        </div>
+        <div id="raceResult" class="notice hidden"></div>
+        <div id="cyclesList" class="cycles-list"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="exchanges" type="button">Exchanges &amp; History</button>
+        <button class="tab" data-tab="market" type="button">Items &amp; Offers</button>
+        <button class="tab" data-tab="create" type="button">Add User / Item / Offer</button>
+      </div>
+
+      <div id="tab-exchanges" class="tab-panel active">
+        <div class="tab-toolbar">
+          <span class="muted">Pending exchanges auto-expire after 30 minutes (configurable via <code>EXCHANGE_TTL_MINUTES</code>).</span>
+          <button class="btn btn-secondary btn-sm" id="btnExpireStale" type="button">Clean Expired</button>
+        </div>
+        <div id="exchangesList" class="exchanges-list"></div>
+      </div>
+
+      <div id="tab-market" class="tab-panel">
+        <div class="split-tables">
+          <div>
+            <h3>Items</h3>
+            <div class="table-box">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Title</th><th>Owner</th><th>Status</th><th>Ver</th></tr>
+                </thead>
+                <tbody id="itemsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3>Offers</h3>
+            <div class="table-box">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Offering</th><th>Requesting</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="offersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-create" class="tab-panel">
+        <div class="forms-row">
+          <form id="formUser" class="simple-form">
+            <h3>Register User (JWT)</h3>
+            <label>Username
+              <input name="username" placeholder="e.g. rahul" required />
+            </label>
+            <label>Email
+              <input name="email" type="email" placeholder="rahul@example.com" required />
+            </label>
+            <label>Name
+              <input name="display_name" placeholder="Rahul Verma" required />
+            </label>
+            <label>Password (min 6 chars)
+              <input name="password" type="password" minlength="6" placeholder="••••••" required />
+            </label>
+            <button class="btn btn-primary" type="submit">Register &amp; Sign In</button>
+          </form>
+
+          <form id="formItem" class="simple-form">
+            <h3>New Item (as signed-in user)</h3>
+            <label>Item Title
+              <input name="title" placeholder="e.g. Gaming Console" required />
+            </label>
+            <label>Category
+              <input name="category" value="General" required />
+            </label>
+            <label>Est. Value
+              <input name="estimated_value" type="number" step="0.01" min="0" value="100" required />
+            </label>
+            <button class="btn btn-primary" type="submit">Add Item</button>
+          </form>
+
+          <form id="formOffer" class="simple-form">
+            <h3>New Trade Offer (as signed-in user)</h3>
+            <label>Item You Offer
+              <select name="offered_item_id" id="offeredItemSelect" required></select>
+            </label>
+            <label>Item You Want
+              <select name="requested_item_id" id="requestedItemSelect" required></select>
+            </label>
+            <label>Note (optional)
+              <input name="note" placeholder="Short note" />
+            </label>
+            <button class="btn btn-primary" type="submit">Create Offer</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    CycleSwap &middot; FastAPI + MySQL / SQLite + Vanilla JS
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
